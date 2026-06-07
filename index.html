@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>洗車ごっこ</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    body {
+      font-family: "Hiragino Maru Gothic ProN", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", sans-serif;
+      background: linear-gradient(180deg, #87ceeb 0%, #b8e6ff 52%, #7ec850 52%, #5aad3a 100%);
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    h1 {
+      color: #fff;
+      font-size: clamp(1rem, 3.8vw, 1.4rem);
+      text-shadow: 2px 2px 0 #3a8f2e;
+      padding: 0.25rem 1rem 0;
+      text-align: center;
+    }
+
+    .hint {
+      color: #fff;
+      font-size: clamp(0.75rem, 2.8vw, 0.9rem);
+      text-shadow: 1px 1px 0 #3a8f2e;
+      margin-bottom: 0.1rem;
+      text-align: center;
+    }
+
+    .game-area {
+      flex: 1;
+      width: 100%;
+      max-width: 800px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 0.2rem 0.5rem 0.5rem;
+      position: relative;
+      min-height: 0;
+    }
+
+    .car-container {
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .car-body {
+      position: relative;
+      display: inline-block;
+      line-height: 0;
+    }
+
+    .car-emoji {
+      font-size: clamp(12rem, 74vw, 28rem);
+      line-height: 1;
+      display: block;
+      filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.32));
+      position: relative;
+      z-index: 1;
+      transition: transform 0.3s ease;
+    }
+
+    .car-emoji.clean-bounce {
+      animation: carBounce 0.5s ease;
+    }
+
+    @keyframes carBounce {
+      0%, 100% { transform: scale(1); }
+      40% { transform: scale(1.06); }
+      70% { transform: scale(0.98); }
+    }
+
+    .ground-shadow {
+      position: absolute;
+      bottom: 4%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(82vw, 600px);
+      height: clamp(24px, 6vw, 42px);
+      background: radial-gradient(ellipse, rgba(0, 0, 0, 0.25) 0%, transparent 70%);
+      border-radius: 50%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .mud-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 5;
+      -webkit-mask-size: 100% 100%;
+      mask-size: 100% 100%;
+      -webkit-mask-repeat: no-repeat;
+      mask-repeat: no-repeat;
+      -webkit-mask-position: center;
+      mask-position: center;
+    }
+
+    .mud {
+      position: absolute;
+      cursor: pointer;
+      pointer-events: auto;
+      transform: rotate(var(--rot, 0deg));
+      transition: transform 0.15s ease, opacity 0.25s ease;
+      overflow: visible;
+    }
+
+    .mud:active {
+      transform: rotate(var(--rot, 0deg)) scale(1.2);
+    }
+
+    .mud.removing {
+      transform: rotate(var(--rot, 0deg)) scale(1.6);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .mud-svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4));
+    }
+
+    .sparkle-overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .sparkle-overlay.show {
+      display: flex;
+      animation: popIn 0.5s ease;
+    }
+
+    .sparkle-text {
+      font-size: clamp(2.5rem, 12vw, 4.5rem);
+      font-weight: bold;
+      color: #ffd700;
+      text-shadow:
+        0 0 10px #fff,
+        0 0 20px #ffec80,
+        3px 3px 0 #e6a800;
+      animation: sparklePulse 0.6s ease infinite alternate;
+    }
+
+    .sparkle-stars {
+      font-size: clamp(1.5rem, 6vw, 2.5rem);
+      margin-top: 0.3rem;
+      animation: twinkle 0.4s ease infinite alternate;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.3); opacity: 0; }
+      60% { transform: scale(1.1); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes sparklePulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.08); }
+    }
+
+    @keyframes twinkle {
+      from { opacity: 0.6; transform: scale(0.9); }
+      to { opacity: 1; transform: scale(1.1); }
+    }
+
+    .car-label {
+      margin-top: 0.3rem;
+      font-size: clamp(1rem, 3.5vw, 1.4rem);
+      color: #fff;
+      text-shadow: 2px 2px 0 #3a8f2e;
+      text-align: center;
+      font-weight: bold;
+      flex-shrink: 0;
+    }
+
+    .progress {
+      margin-top: 0.35rem;
+      display: flex;
+      gap: 0.3rem;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 90vw;
+      flex-shrink: 0;
+    }
+
+    .progress-dot {
+      width: clamp(12px, 3.5vw, 18px);
+      height: clamp(12px, 3.5vw, 18px);
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #6b4e2e, #2d1c0a);
+      border: 2px solid #1f1208;
+      transition: background 0.3s, transform 0.3s;
+    }
+
+    .progress-dot.clean {
+      background: #87ceeb;
+      border-color: #5aadcf;
+      transform: scale(0.8);
+    }
+  </style>
+</head>
+<body>
+  <h1>🚿 洗車ごっこ 🚿</h1>
+  <p class="hint">どろを タップして きれいにしよう！</p>
+
+  <div class="game-area">
+    <div class="car-container" id="carContainer">
+      <div class="ground-shadow"></div>
+      <div class="car-body" id="carBody">
+        <div class="car-emoji" id="carEmoji">🚗</div>
+        <div class="mud-layer" id="mudLayer"></div>
+      </div>
+      <div class="sparkle-overlay" id="sparkleOverlay">
+        <div class="sparkle-text">ピカピカ！</div>
+        <div class="sparkle-stars">✨ ⭐ ✨</div>
+      </div>
+    </div>
+    <div class="car-label" id="carLabel"></div>
+    <div class="progress" id="progress"></div>
+  </div>
+
+  <script>
+    const CAR_TYPES = [
+      { name: 'しょうぼうしゃ', emoji: '🚒' },
+      { name: 'パトカー', emoji: '🚓' },
+      { name: 'きゅうきゅうしゃ', emoji: '🚑' },
+      { name: 'しょべるカー', emoji: '🚜' },
+      { name: 'くるま', emoji: '🚗' }
+    ];
+
+    const MUD_COUNT_MIN = 12;
+    const MUD_COUNT_MAX = 16;
+
+    const carEmoji = document.getElementById('carEmoji');
+    const mudLayer = document.getElementById('mudLayer');
+    const sparkleOverlay = document.getElementById('sparkleOverlay');
+    const carLabel = document.getElementById('carLabel');
+    const progressEl = document.getElementById('progress');
+
+    let mudRemaining = 0;
+    let isCelebrating = false;
+    let lastCarIndex = -1;
+    let emojiMaskData = null;
+    let maskWidth = 0;
+    let maskHeight = 0;
+
+    function getEmojiFont() {
+      const style = getComputedStyle(carEmoji);
+      const size = parseFloat(style.fontSize);
+      return `${style.fontWeight} ${size}px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`;
+    }
+
+    function buildEmojiMask() {
+      const emoji = carEmoji.textContent;
+      const font = getEmojiFont();
+      const fontSize = parseFloat(getComputedStyle(carEmoji).fontSize);
+
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      ctx.font = font;
+
+      const metrics = ctx.measureText(emoji);
+      const w = Math.ceil(metrics.width + fontSize * 0.4);
+      const h = Math.ceil(fontSize * 1.15);
+
+      canvas.width = w;
+      canvas.height = h;
+      ctx.font = font;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(emoji, w / 2, h / 2);
+
+      const imageData = ctx.getImageData(0, 0, w, h);
+      emojiMaskData = imageData.data;
+      maskWidth = w;
+      maskHeight = h;
+
+      const url = canvas.toDataURL();
+      mudLayer.style.webkitMaskImage = `url(${url})`;
+      mudLayer.style.maskImage = `url(${url})`;
+    }
+
+    function isOnEmoji(px, py) {
+      const x = Math.floor(px);
+      const y = Math.floor(py);
+      if (x < 0 || y < 0 || x >= maskWidth || y >= maskHeight) return false;
+      const idx = (y * maskWidth + x) * 4;
+      return emojiMaskData[idx + 3] > 50;
+    }
+
+    function spotOnEmoji(leftPct, topPct, sizePct) {
+      const points = [
+        [leftPct + sizePct * 0.5, topPct + sizePct * 0.5],
+        [leftPct + sizePct * 0.2, topPct + sizePct * 0.3],
+        [leftPct + sizePct * 0.8, topPct + sizePct * 0.7],
+        [leftPct + sizePct * 0.3, topPct + sizePct * 0.8]
+      ];
+
+      return points.every(([lx, ty]) => {
+        const px = (lx / 100) * maskWidth;
+        const py = (ty / 100) * maskHeight;
+        return isOnEmoji(px, py);
+      });
+    }
+
+    function pickRandomCar() {
+      let index;
+      do {
+        index = Math.floor(Math.random() * CAR_TYPES.length);
+      } while (index === lastCarIndex && CAR_TYPES.length > 1);
+      lastCarIndex = index;
+      return CAR_TYPES[index];
+    }
+
+    function makeWavyBlobPath(cx, cy, baseR, lobes, phase, jagged) {
+      const steps = lobes * 5;
+      const pts = [];
+
+      for (let i = 0; i < steps; i++) {
+        const angle = (i / steps) * Math.PI * 2;
+        const wave1 = Math.sin(lobes * angle + phase) * 0.22;
+        const wave2 = Math.sin(lobes * 2.3 * angle + phase * 1.7) * 0.1;
+        const wave3 = Math.sin(lobes * 0.7 * angle + phase * 0.5) * jagged;
+        const r = baseR * (0.72 + wave1 + wave2 + wave3);
+        pts.push({
+          x: cx + Math.cos(angle) * r,
+          y: cy + Math.sin(angle) * r
+        });
+      }
+
+      let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+      for (let i = 0; i < pts.length; i++) {
+        const curr = pts[i];
+        const next = pts[(i + 1) % pts.length];
+        const mx = ((curr.x + next.x) / 2).toFixed(1);
+        const my = ((curr.y + next.y) / 2).toFixed(1);
+        d += ` Q ${curr.x.toFixed(1)} ${curr.y.toFixed(1)} ${mx} ${my}`;
+      }
+      d += ' Z';
+      return d;
+    }
+
+    function makeMudGradId(index) {
+      return 'mudGrad' + index;
+    }
+
+    function generateMudSpots(count) {
+      const spots = [];
+      const maxAttempts = count * 80;
+      let attempts = 0;
+
+      while (spots.length < count && attempts < maxAttempts) {
+        attempts++;
+        const sizePct = 8 + Math.random() * 5;
+        const left = Math.random() * (100 - sizePct);
+        const top = Math.random() * (100 - sizePct);
+
+        if (!spotOnEmoji(left, top, sizePct)) continue;
+
+        const lobes = 4 + Math.floor(Math.random() * 4);
+        const phase = Math.random() * Math.PI * 2;
+        const jagged = 0.04 + Math.random() * 0.08;
+        const hasSatellite = Math.random() > 0.55;
+
+        spots.push({
+          left: left + '%',
+          top: top + '%',
+          width: sizePct + '%',
+          height: sizePct + '%',
+          rot: Math.floor(Math.random() * 360) + 'deg',
+          path: makeWavyBlobPath(50, 50, 36 + Math.random() * 6, lobes, phase, jagged),
+          satellite: hasSatellite
+            ? makeWavyBlobPath(
+                20 + Math.random() * 60,
+                20 + Math.random() * 60,
+                10 + Math.random() * 8,
+                3 + Math.floor(Math.random() * 3),
+                Math.random() * Math.PI * 2,
+                0.06
+              )
+            : null
+        });
+      }
+      return spots;
+    }
+
+    function createMudElement(spot, index) {
+      const gradId = makeMudGradId(index);
+      const mud = document.createElement('div');
+      mud.className = 'mud';
+      mud.style.left = spot.left;
+      mud.style.top = spot.top;
+      mud.style.width = spot.width;
+      mud.style.height = spot.height;
+      mud.style.setProperty('--rot', spot.rot);
+
+      const satellitePath = spot.satellite
+        ? `<path d="${spot.satellite}" fill="url(#${gradId})" opacity="0.85"/>`
+        : '';
+
+      mud.innerHTML = `
+        <svg class="mud-svg" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="${gradId}" cx="35%" cy="30%" r="65%">
+              <stop offset="0%" stop-color="#8a6b42"/>
+              <stop offset="45%" stop-color="#5c3d1e"/>
+              <stop offset="100%" stop-color="#1f1208"/>
+            </radialGradient>
+          </defs>
+          <path d="${spot.path}" fill="url(#${gradId})" stroke="#1a0f04" stroke-width="1.2" stroke-linejoin="round"/>
+          ${satellitePath}
+        </svg>
+      `;
+      return mud;
+    }
+
+    function renderProgress(total, cleaned) {
+      progressEl.innerHTML = '';
+      for (let i = 0; i < total; i++) {
+        const dot = document.createElement('div');
+        dot.className = 'progress-dot' + (i < cleaned ? ' clean' : '');
+        progressEl.appendChild(dot);
+      }
+    }
+
+    function placeMudSpots(spots, mudCount) {
+      mudLayer.innerHTML = '';
+      mudRemaining = mudCount;
+      renderProgress(mudCount, 0);
+
+      spots.forEach((spot, index) => {
+        const mud = createMudElement(spot, index);
+
+        const removeMud = (e) => {
+          e.preventDefault();
+          if (mud.classList.contains('removing') || isCelebrating) return;
+
+          mud.classList.add('removing');
+          mudRemaining--;
+          renderProgress(mudCount, mudCount - mudRemaining);
+
+          setTimeout(() => mud.remove(), 250);
+
+          if (mudRemaining <= 0) {
+            onAllClean();
+          }
+        };
+
+        mud.addEventListener('click', removeMud);
+        mud.addEventListener('touchstart', removeMud, { passive: false });
+
+        mudLayer.appendChild(mud);
+      });
+    }
+
+    function setupCar() {
+      isCelebrating = false;
+      sparkleOverlay.classList.remove('show');
+      mudLayer.innerHTML = '';
+      carEmoji.classList.remove('clean-bounce');
+
+      const currentCar = pickRandomCar();
+      carEmoji.textContent = currentCar.emoji;
+      carLabel.textContent = currentCar.name;
+
+      requestAnimationFrame(() => {
+        buildEmojiMask();
+        const mudCount = MUD_COUNT_MIN + Math.floor(Math.random() * (MUD_COUNT_MAX - MUD_COUNT_MIN + 1));
+        const spots = generateMudSpots(mudCount);
+        placeMudSpots(spots, mudCount);
+      });
+    }
+
+    function onAllClean() {
+      isCelebrating = true;
+      carEmoji.classList.add('clean-bounce');
+      sparkleOverlay.classList.add('show');
+
+      setTimeout(() => {
+        setupCar();
+      }, 2200);
+    }
+
+    let resizeTimer;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        if (isCelebrating) return;
+        buildEmojiMask();
+      }, 150);
+    });
+
+    setupCar();
+  </script>
+</body>
+</html>
